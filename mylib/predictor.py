@@ -1,6 +1,7 @@
-"""Image classification logic (random baseline for Lab 1, replaceable by ONNX in Lab 3)."""
+"""Image classification logic (random baseline for Lab 1)."""
 
 import random
+
 from PIL import Image
 
 DEFAULT_CLASSES = [
