@@ -1,0 +1,43 @@
+[project]
+name = "mlops-labs-1-to-3"
+version = "0.1.0"
+description = "End-to-end MLOps pipeline: Image processing & classification CLI, API, GUI, and ONNX inference"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "click>=8.1.7",
+    "fastapi>=0.115.0",
+    "jinja2>=3.1.4",
+    "numpy>=2.1.0",
+    "pillow>=11.0.0",
+    "python-multipart>=0.0.12",
+    "uvicorn[standard]>=0.32.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27.0",
+    "pytest>=8.3.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.7.0",
+]
+
+[project.scripts]
+mlops-cli = "cli.main:cli"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["mylib*", "api*", "cli*"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

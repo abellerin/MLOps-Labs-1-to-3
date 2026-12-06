@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MLOps Image Service</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 760px; margin: 3rem auto; padding: 0 1.5rem; color: #1f2937; line-height: 1.6; }
+        h1 { color: #111827; border-bottom: 2px solid #e5e7eb; padding-bottom: 0.5rem; }
+        code { background: #f3f4f6; padding: 0.2rem 0.4rem; border-radius: 4px; font-size: 0.9rem; }
+        .badge { display: inline-block; background: #10b981; color: white; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
+        ul { padding-left: 1.25rem; }
+        li { margin-bottom: 0.5rem; }
+        a { color: #2563eb; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <h1>MLOps Image Processing & Classification API <span class="badge">{{ status }}</span></h1>
+    <p>Service version <strong>{{ version }}</strong> is up and running.</p>
+    <h2>Available Endpoints</h2>
+    <ul>
+        <li><code>GET /</code> — Service landing page</li>
+        <li><code>GET /health</code> — Health check status JSON</li>
+        <li><code>POST /predict</code> — Predict image class from candidate classes</li>
+        <li><code>POST /resize</code> — Resize uploaded image to target width & height</li>
+        <li><code>POST /preprocess</code> — Apply <code>grayscale</code>, <code>rotate</code>, or <code>brightness</code></li>
+        <li><code>POST /info</code> — Inspect image dimensions, mode, and mean RGB channels</li>
+    </ul>
+    <p>Explore the interactive OpenAPI documentation at <a href="/docs">/docs</a>.</p>
+</body>
+</html>
