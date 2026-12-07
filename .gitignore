@@ -12,4 +12,4 @@ build/
 .env
 mlruns/
 mlflow.db
-models/*.onnx
+data/

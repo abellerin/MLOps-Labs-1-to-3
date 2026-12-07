@@ -1,10 +1,13 @@
-"""FastAPI application exposing image processing and prediction endpoints."""
+"""FastAPI application with ONNX lifespan loading and threadpool inference."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from mylib.image_ops import (
     adjust_brightness,
@@ -15,14 +18,24 @@ from mylib.image_ops import (
     resize_image,
     rotate_image,
 )
-from mylib.predictor import predict_class
+from mylib.predictor import ONNXPetClassifier, predict_class
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.3.0"
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    """Load the ONNX model once on startup and release on shutdown."""
+    application.state.classifier = ONNXPetClassifier()
+    yield
+    application.state.classifier = None
+
 
 app = FastAPI(
     title="MLOps Image Processing & Classification API",
     version=APP_VERSION,
+    lifespan=lifespan,
 )
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
@@ -38,23 +51,45 @@ async def home(request: Request) -> HTMLResponse:
 
 
 @app.get("/health")
-async def health() -> dict[str, str]:
-    """Return service health check status."""
-    return {"status": "healthy", "version": APP_VERSION}
+async def health(request: Request) -> dict[str, object]:
+    """Return service health check status and loaded model metadata."""
+    classifier: ONNXPetClassifier | None = getattr(
+        request.app.state,
+        "classifier",
+        None,
+    )
+    return {
+        "status": "healthy",
+        "version": APP_VERSION,
+        "model_loaded": classifier is not None,
+        "num_classes": len(classifier.classes) if classifier is not None else 0,
+    }
 
 
 @app.post("/predict")
 async def predict_endpoint(
+    request: Request,
     file: UploadFile = File(...),
     classes: str | None = Form(None),
     seed: int | None = Form(None),
 ) -> dict[str, object]:
-    """Predict a class label for an uploaded image."""
+    """Predict a pet breed for an uploaded image using ONNX Runtime."""
     raw = await file.read()
+    classifier: ONNXPetClassifier | None = getattr(
+        request.app.state,
+        "classifier",
+        None,
+    )
     try:
         image = load_image_from_bytes(raw)
         class_list = classes.split(",") if classes else None
-        result = predict_class(image, classes=class_list, seed=seed)
+        result = await run_in_threadpool(
+            predict_class,
+            image,
+            class_list,
+            seed,
+            classifier,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

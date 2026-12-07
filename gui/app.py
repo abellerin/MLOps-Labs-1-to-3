@@ -86,8 +86,8 @@ def build_demo() -> gr.Blocks:
                 pred_in = gr.Image(type="pil", label="Input Image")
                 with gr.Column():
                     classes_in = gr.Textbox(
-                        label="Candidate Classes (optional, comma-separated)",
-                        placeholder="Abyssinian, Bengal, Beagle, Pug",
+                        label="Candidate Classes (leave empty for all 37 pet breeds)",
+                        placeholder="Optional filter: Abyssinian, Beagle, Pug",
                     )
                     pred_btn = gr.Button("Predict", variant="primary")
                     pred_out = gr.JSON(label="Prediction Result")

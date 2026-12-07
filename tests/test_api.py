@@ -1,13 +1,19 @@
-"""Integration tests for FastAPI endpoints."""
+"""Integration tests for FastAPI endpoints with ONNX lifespan."""
 
+from collections.abc import Iterator
 from io import BytesIO
 
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
 from api.main import app
 
-client = TestClient(app)
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 def _make_png_bytes(width: int = 40, height: int = 30) -> bytes:
@@ -16,22 +22,25 @@ def _make_png_bytes(width: int = 40, height: int = 30) -> bytes:
     return buf.getvalue()
 
 
-def test_home_and_health() -> None:
+def test_home_and_health(client: TestClient) -> None:
     home_res = client.get("/")
     assert home_res.status_code == 200
     assert "MLOps Image Processing" in home_res.text
 
     health_res = client.get("/health")
     assert health_res.status_code == 200
-    assert health_res.json()["status"] == "healthy"
+    body = health_res.json()
+    assert body["status"] == "healthy"
+    assert body["model_loaded"] is True
+    assert body["num_classes"] == 37
 
 
-def test_predict_endpoint() -> None:
+def test_predict_endpoint(client: TestClient) -> None:
     img_bytes = _make_png_bytes()
     res = client.post(
         "/predict",
         files={"file": ("test.png", img_bytes, "image/png")},
-        data={"classes": "Beagle,Pug", "seed": "10"},
+        data={"classes": "Beagle,Pug"},
     )
     assert res.status_code == 200
     body = res.json()
@@ -39,7 +48,7 @@ def test_predict_endpoint() -> None:
     assert body["predicted_class"] in {"Beagle", "Pug"}
 
 
-def test_predict_endpoint_bad_image() -> None:
+def test_predict_endpoint_bad_image(client: TestClient) -> None:
     res = client.post(
         "/predict",
         files={"file": ("bad.png", b"corrupt", "image/png")},
@@ -47,7 +56,7 @@ def test_predict_endpoint_bad_image() -> None:
     assert res.status_code == 400
 
 
-def test_resize_endpoint() -> None:
+def test_resize_endpoint(client: TestClient) -> None:
     img_bytes = _make_png_bytes(40, 30)
     res = client.post(
         "/resize",
@@ -66,7 +75,7 @@ def test_resize_endpoint() -> None:
     assert bad_res.status_code == 400
 
 
-def test_preprocess_and_info_endpoints() -> None:
+def test_preprocess_and_info_endpoints(client: TestClient) -> None:
     img_bytes = _make_png_bytes(40, 30)
 
     for op, param in [("grayscale", "1.0"), ("rotate", "90"), ("brightness", "1.3")]:

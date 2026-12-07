@@ -1,9 +1,12 @@
-.PHONY: install format lint test run-api run-gui docker-build docker-run all
+.PHONY: install install-train format lint test run-api run-gui train docker-build docker-run all
 
 IMAGE_NAME ?= abellerin/mlops-labs-api:latest
 
 install:
 	uv sync
+
+install-train:
+	UV_CACHE_DIR=/tmp/uv-cache uv sync --group train
 
 format:
 	uv run ruff format .
@@ -19,6 +22,9 @@ run-api:
 
 run-gui:
 	uv run python -m gui.app
+
+train:
+	uv run --group train python -m training.train --n-trials 6 --epochs 5
 
 docker-build:
 	docker build -t $(IMAGE_NAME) .

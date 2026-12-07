@@ -12,6 +12,7 @@ COPY mylib ./mylib
 COPY api ./api
 COPY cli ./cli
 COPY templates ./templates
+COPY models ./models
 RUN uv sync --no-dev
 
 # Stage 2: Minimal runtime image
@@ -26,6 +27,7 @@ COPY --from=builder /app/mylib /app/mylib
 COPY --from=builder /app/api /app/api
 COPY --from=builder /app/cli /app/cli
 COPY --from=builder /app/templates /app/templates
+COPY --from=builder /app/models /app/models
 
 EXPOSE 8000
 

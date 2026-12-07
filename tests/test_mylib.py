@@ -1,5 +1,10 @@
-"""Unit tests for mylib image operations and predictor."""
+"""Unit tests for mylib image operations and ONNX predictor."""
 
+import json
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import numpy as np
 import pytest
 from PIL import Image
 
@@ -12,7 +17,7 @@ from mylib.image_ops import (
     resize_image,
     rotate_image,
 )
-from mylib.predictor import DEFAULT_CLASSES, predict_class
+from mylib.predictor import ONNXPetClassifier, predict_class, preprocess_for_onnx
 
 
 @pytest.fixture
@@ -20,24 +25,73 @@ def sample_image() -> Image.Image:
     return Image.new("RGB", (60, 40), color=(100, 150, 200))
 
 
-def test_predict_class_defaults(sample_image: Image.Image) -> None:
-    result = predict_class(sample_image, seed=42)
-    assert result["predicted_class"] in DEFAULT_CLASSES
-    assert 0.5 <= result["confidence"] <= 0.99
-    assert result["classes_evaluated"] == len(DEFAULT_CLASSES)
+@pytest.fixture
+def mock_onnx_classifier(tmp_path: Path) -> ONNXPetClassifier:
+    model_file = tmp_path / "model.onnx"
+    model_file.write_bytes(b"fake-onnx")
+    classes_file = tmp_path / "classes.json"
+    classes_file.write_text(json.dumps(["Abyssinian", "Beagle", "Pug"]))
+
+    fake_session = MagicMock()
+    fake_input = MagicMock()
+    fake_input.name = "input"
+    fake_output = MagicMock()
+    fake_output.name = "logits"
+    fake_session.get_inputs.return_value = [fake_input]
+    fake_session.get_outputs.return_value = [fake_output]
+    fake_session.run.return_value = [np.array([[0.2, 2.5, 0.8]], dtype=np.float32)]
+
+    with patch("mylib.predictor.ort.InferenceSession", return_value=fake_session):
+        return ONNXPetClassifier(model_path=model_file, classes_path=classes_file)
 
 
-def test_predict_class_custom(sample_image: Image.Image) -> None:
-    result = predict_class(sample_image, classes=["Cat", "Dog"], seed=7)
-    assert result["predicted_class"] in {"Cat", "Dog"}
-    assert result["classes_evaluated"] == 2
+def test_preprocess_for_onnx(sample_image: Image.Image) -> None:
+    tensor = preprocess_for_onnx(sample_image)
+    assert tensor.shape == (1, 3, 224, 224)
+    assert tensor.dtype == np.float32
 
-
-def test_predict_class_invalid_inputs(sample_image: Image.Image) -> None:
     with pytest.raises(ValueError):
-        predict_class("not_an_image")  # type: ignore[arg-type]
+        preprocess_for_onnx("not_an_image")  # type: ignore[arg-type]
+
+
+def test_onnx_classifier_predictions(
+    sample_image: Image.Image,
+    mock_onnx_classifier: ONNXPetClassifier,
+) -> None:
+    res = predict_class(sample_image, classifier=mock_onnx_classifier)
+    assert res["predicted_class"] == "Beagle"
+    assert res["classes_evaluated"] == 3
+    assert len(res["top_predictions"]) == 3  # type: ignore[arg-type]
+
+    filtered = predict_class(
+        sample_image,
+        classes=["Abyssinian", "Pug"],
+        classifier=mock_onnx_classifier,
+    )
+    assert filtered["predicted_class"] == "Pug"
+    assert filtered["classes_evaluated"] == 2
+
+
+def test_onnx_classifier_errors(
+    sample_image: Image.Image,
+    mock_onnx_classifier: ONNXPetClassifier,
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(FileNotFoundError):
+        ONNXPetClassifier(model_path=tmp_path / "missing.onnx")
+
+    missing_classes = tmp_path / "m.onnx"
+    missing_classes.write_bytes(b"x")
+    with pytest.raises(FileNotFoundError):
+        ONNXPetClassifier(
+            model_path=missing_classes,
+            classes_path=tmp_path / "missing.json",
+        )
+
     with pytest.raises(ValueError):
-        predict_class(sample_image, classes=["   ", ""])
+        mock_onnx_classifier.predict(sample_image, candidate_classes=["   "])
+    with pytest.raises(ValueError):
+        mock_onnx_classifier.predict(sample_image, candidate_classes=["UnknownBreed"])
 
 
 def test_bytes_roundtrip(sample_image: Image.Image) -> None:

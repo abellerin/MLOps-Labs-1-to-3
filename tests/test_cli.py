@@ -26,14 +26,14 @@ def test_cli_predict(input_image_path: Path) -> None:
             "--image-path",
             str(input_image_path),
             "--classes",
-            "Fox,Wolf",
+            "Beagle,Pug",
             "--seed",
             "1",
         ],
     )
     assert res.exit_code == 0
     payload = json.loads(res.output)
-    assert payload["predicted_class"] in {"Fox", "Wolf"}
+    assert payload["predicted_class"] in {"Beagle", "Pug"}
 
 
 def test_cli_resize(input_image_path: Path, tmp_path: Path) -> None:
